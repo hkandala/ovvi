@@ -145,13 +145,13 @@ func `the Mac's SSH agent reaches the machine only when the user's ssh config fo
     let local = ProcessExec(environment, herdr: nil, asked: .now)
     let remoteAgent = ["sh", "-c", #"echo "${SSH_AUTH_SOCK:-none}""#]
 
-    let off = SSHExec(target: sshd.alias, local: local, options: sshd.options, relayTimeout: failureBound)
-    #expect(try await off.output(remoteAgent) == "none")
-    off.disconnect()
-    try #require(await eventually { await off.pid() == nil })
+    let plain = SSHExec(target: sshd.alias, local: local, options: sshd.options, relayTimeout: failureBound)
+    #expect(try await plain.output(remoteAgent) == "none")
+    plain.disconnect()
+    try #require(await eventually { await plain.pid() == nil })
 
-    let on = SSHExec(target: sshd.alias, local: local, options: sshd.options + ["-o", "ForwardAgent=yes"],
-                     relayTimeout: failureBound)
-    defer { on.disconnect() }
-    #expect(try await on.output(remoteAgent) != "none")
+    let forwarding = SSHExec(target: sshd.alias, local: local, options: sshd.options + ["-o", "ForwardAgent=yes"],
+                             relayTimeout: failureBound)
+    defer { forwarding.disconnect() }
+    #expect(try await forwarding.output(remoteAgent) != "none")
 }
