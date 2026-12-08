@@ -129,3 +129,29 @@ func `a host that forwards no sockets still answers`() async throws {
     let client = HerdrClient(session: session, exec: exec, timeout: failureBound)
     _ = try await client.snapshot()
 }
+
+@Test(.enabled("under a sandbox", unsandboxed), .enabled("no sshd") {
+    FileManager.default.isExecutableFile(atPath: "/usr/sbin/sshd")
+})
+func `the Mac's SSH agent reaches the machine only when the user's ssh config forwards it`() async throws {
+    let sshd = try await TestSSHD.start()
+    defer { sshd.stop() }
+    let agentSocket = sshd.folder.path + "/agent"
+    let agent = try ProcessExec.spawn(["ssh-agent", "-D", "-a", agentSocket], localExec.environment)
+    defer { agent.terminate() }
+    try #require(await eventually { FileManager.default.fileExists(atPath: agentSocket) })
+    var environment = localExec.environment
+    environment["SSH_AUTH_SOCK"] = agentSocket
+    let local = ProcessExec(environment, herdr: nil, asked: .now)
+    let remoteAgent = ["sh", "-c", #"echo "${SSH_AUTH_SOCK:-none}""#]
+
+    let off = SSHExec(target: sshd.alias, local: local, options: sshd.options, relayTimeout: failureBound)
+    #expect(try await off.output(remoteAgent) == "none")
+    off.disconnect()
+    try #require(await eventually { await off.pid() == nil })
+
+    let on = SSHExec(target: sshd.alias, local: local, options: sshd.options + ["-o", "ForwardAgent=yes"],
+                     relayTimeout: failureBound)
+    defer { on.disconnect() }
+    #expect(try await on.output(remoteAgent) != "none")
+}
