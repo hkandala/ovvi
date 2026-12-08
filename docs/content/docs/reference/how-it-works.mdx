@@ -52,7 +52,9 @@ without changes. Ovvi never writes to `~/.ssh`. Only `ssh` itself writes `known_
 
 Ovvi opens one shared SSH connection for each machine. All sessions of the machine use it, so you log in once.
 When the connection asks a question, such as a password or a one-time code, Ovvi shows it in a dialog and does not
-store the answer. The connection does not forward your SSH agent or your Mac's ports to the machine.
+store the answer. The connection does not forward your Mac's ports to the machine. It forwards your SSH agent only
+when your `~/.ssh/config` has `ForwardAgent yes` for the machine, as plain `ssh` does. Some machines need it, for
+example to renew their certificates while you are connected.
 
 The relay is a small Perl script that Ovvi sends with each connection. It runs every command and every terminal
 stream of the machine over one SSH session, so a server that allows few sessions still works. Ovvi does not install
